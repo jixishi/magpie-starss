@@ -1,0 +1,60 @@
+{
+  "name": "magpie-starss",
+  "version": "0.1.0",
+  "description": "Magpie / OpenCode provider for Starss API and any New API / One API site: text, image and video models with automatic discovery, balance display and quick links.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "opencode",
+    "opencode-plugin",
+    "new-api",
+    "newapi",
+    "one-api",
+    "starss",
+    "provider",
+    "text",
+    "image",
+    "video"
+  ],
+  "license": "MIT",
+  "author": "JiXieShi",
+  "homepage": "https://github.com/jixishi/magpie-starss#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jixishi/magpie-starss.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jixishi/magpie-starss/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check index.mjs && node --check lib/catalog.mjs && node --check lib/fetch.mjs && node --check lib/usage.mjs && node --check lib/tool.mjs"
+  },
+  "magpie": {
+    "name": "Starss API（文本 · 图像 · 视频）",
+    "summary": {
+      "zh": "默认接入 Starss API（https://api.starss.cc），同时兼容任意原版 New API / One API 站点（登录时填 Base URL 即可）。一键粘贴 API 密钥，自动发现当前分组可用的文本、图像生成、视频生成模型；支持 OpenAI / Anthropic / Gemini 协议转发、令牌余额显示，以及注册、获取密钥、充值、接入文档快捷入口。注册：https://api.starss.cc/register，文档：https://api.starss.cc/docs/",
+      "en": "Connects to Starss API (https://api.starss.cc) by default and works with any stock New API / One API site (enter its Base URL at sign-in). Paste an API key to discover available text, image-generation and video-generation models for the key's group, with OpenAI / Anthropic / Gemini protocol routing, token balance, and quick links for sign-up, keys, top-up and docs."
+    },
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij4KPGRlZnM+CjxsaW5lYXJHcmFkaWVudCBpZD0iYmciIHgxPSIxNiIgeTE9IjgiIHgyPSIxMTIiIHkyPSIxMjAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjMGIxMDI2Ii8+PHN0b3Agb2Zmc2V0PSIuNTUiIHN0b3AtY29sb3I9IiMxNzExM2EiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMyYTBmM2QiLz48L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InN0YXIiIHgxPSIyNCIgeTE9IjE4IiB4Mj0iMTA0IiB5Mj0iMTA4IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agc3RvcC1jb2xvcj0iIzc1ZjZmZiIvPjxzdG9wIG9mZnNldD0iLjUiIHN0b3AtY29sb3I9IiM4ZTdkZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZjg2ZDgiLz48L2xpbmVhckdyYWRpZW50Pgo8cmFkaWFsR3JhZGllbnQgaWQ9Imdsb3ciIGN4PSI1MCUiIGN5PSI0MiUiIHI9IjU1JSI+PHN0b3Agc3RvcC1jb2xvcj0iIzdjNmNmZiIgc3RvcC1vcGFjaXR5PSIuMjgiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM3YzZjZmYiIHN0b3Atb3BhY2l0eT0iMCIvPjwvcmFkaWFsR3JhZGllbnQ+CjwvZGVmcz4KPHJlY3QgeD0iNiIgeT0iNiIgd2lkdGg9IjExNiIgaGVpZ2h0PSIxMTYiIHJ4PSIyOCIgZmlsbD0idXJsKCNiZykiLz4KPHJlY3QgeD0iNiIgeT0iNiIgd2lkdGg9IjExNiIgaGVpZ2h0PSIxMTYiIHJ4PSIyOCIgZmlsbD0idXJsKCNnbG93KSIvPgo8cmVjdCB4PSI3IiB5PSI3IiB3aWR0aD0iMTE0IiBoZWlnaHQ9IjExNCIgcng9IjI3IiBmaWxsPSJub25lIiBzdHJva2U9IiNhNWJmZmYiIHN0cm9rZS1vcGFjaXR5PSIuMTgiIHN0cm9rZS13aWR0aD0iMiIvPgo8Y2lyY2xlIGN4PSI2NCIgY3k9IjYyIiByPSIzOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOGU3ZGZmIiBzdHJva2Utb3BhY2l0eT0iLjIyIiBzdHJva2Utd2lkdGg9IjIiLz4KPHBhdGggZD0iTTY0IDIwbDEwLjYgMjcuMkwxMDIgNTcuNSA3Ni43IDY4LjEgNjQgOTZsLTEyLjctMjcuOUwyNiA1Ny41bDI3LjQtMTAuM3oiIGZpbGw9InVybCgjc3RhcikiLz4KPGNpcmNsZSBjeD0iNjQiIGN5PSI1OCIgcj0iNyIgZmlsbD0iIzBiMTAyNiIgb3BhY2l0eT0iLjcyIi8+CjxjaXJjbGUgY3g9Ijk4IiBjeT0iOTQiIHI9IjUiIGZpbGw9IiM3NWY2ZmYiLz4KPGNpcmNsZSBjeD0iMTAwIiBjeT0iMjgiIHI9IjMiIGZpbGw9IiNmZjg2ZDgiIG9wYWNpdHk9Ii45Ii8+Cjwvc3ZnPg==",
+    "maxConcurrency": 8,
+    "options": {
+      "baseUrl": "https://api.starss.cc"
+    }
+  }
+}
