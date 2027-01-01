@@ -1,6 +1,6 @@
 {
   "name": "magpie-starss",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Magpie / OpenCode provider for Starss API and any New API / One API site: text, image and video models with automatic discovery, balance display and quick links.",
   "type": "module",
   "main": "./index.mjs",

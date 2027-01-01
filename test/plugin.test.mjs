@@ -405,3 +405,155 @@ test("StarssPlugin exposes provider, auth, config and help tool hooks", async ()
   assert.deepEqual(await plugin.provider.models({}, {}), {});
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("createCache deduplicates in-flight loads and skips null negative caching", async () => {
+  const cache = createCache();
+  let calls = 0;
+  const loader = async () => {
+    calls += 1;
+    await new Promise((r) => setTimeout(r, 20));
+    return { ok: true, n: calls };
+  };
+  const results = await Promise.all([
+    cache.getOr("shared", 60_000, loader),
+    cache.getOr("shared", 60_000, loader),
+    cache.getOr("shared", 60_000, loader),
+  ]);
+  assert.equal(calls, 1);
+  assert.deepEqual(results, [
+    { ok: true, n: 1 },
+    { ok: true, n: 1 },
+    { ok: true, n: 1 },
+  ]);
+
+  let nullCalls = 0;
+  const first = await cache.getOr(
+    "nullable",
+    60_000,
+    async () => {
+      nullCalls += 1;
+      return nullCalls === 1 ? null : { recovered: true };
+    },
+    { shouldCache: (v) => v !== null },
+  );
+  assert.equal(first, null);
+  const second = await cache.getOr(
+    "nullable",
+    60_000,
+    async () => {
+      nullCalls += 1;
+      return { recovered: true };
+    },
+    { shouldCache: (v) => v !== null },
+  );
+  assert.deepEqual(second, { recovered: true });
+  assert.equal(nullCalls, 2);
+});
+
+test("discoverModels retries transient 502, deduplicates /api/pricing across keys, and recovers after pricing failure", async () => {
+  let pricingCalls = 0;
+  let pricingFailOnce = true;
+  let imgKeyCalls = 0;
+  let groupSwitched = false;
+  const { server, base } = await listen(async (req, res) => {
+    const url = new URL(req.url, base);
+    if (url.pathname === "/api/pricing") {
+      pricingCalls += 1;
+      if (pricingFailOnce) {
+        pricingFailOnce = false;
+        res.writeHead(502, { "content-type": "application/json" });
+        res.end("{}");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 20));
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          success: true,
+          data: [
+            { model_name: "gpt-6.3-astra", supported_endpoint_types: ["openai"], tags: "推理,多模态" },
+            { model_name: "custom-canvas-v1", supported_endpoint_types: ["image-generation"], tags: "图像生成" },
+            { model_name: "gemini/nano-banana-3", supported_endpoint_types: ["image-generation"], tags: "图像生成" },
+          ],
+        }),
+      );
+      return;
+    }
+    if (url.pathname === "/v1/models") {
+      if (req.headers.authorization === "Bearer sk-img") {
+        imgKeyCalls += 1;
+        if (imgKeyCalls === 1) {
+          res.writeHead(502, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: { message: "bad gateway" } }));
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ object: "list", data: [{ id: "custom-canvas-v1" }, { id: "gemini/nano-banana-3" }] }));
+        return;
+      }
+      if (req.headers.authorization === "Bearer sk-switch") {
+        const list = groupSwitched
+          ? [{ id: "gpt-6.3-astra" }, { id: "gemini/nano-banana-3" }]
+          : [{ id: "gpt-6.3-astra" }];
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ object: "list", data: list }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ object: "list", data: [{ id: "gpt-6.3-astra" }] }));
+      return;
+    }
+    res.writeHead(404);
+    res.end("{}");
+  });
+
+  try {
+    const cache = createCache();
+    // 1. 首次 /api/pricing 502 失败不会被负缓存 5 分钟
+    const firstPass = await discoverModels({
+      base,
+      key: "sk-switch",
+      providerId: "starss",
+      cache,
+      fetchImpl: globalThis.fetch,
+      modelsTtlMs: 30,
+      retryDelayMs: 10,
+    });
+    assert.deepEqual(Object.keys(firstPass), ["gpt-6.3-astra"]);
+    assert.equal(pricingCalls, 1);
+
+    // 2. 多 Key 并发刷新：/api/pricing 自动恢复且并发去重只请求 1 次，sk-img 遇到 502 自动重试成功拿到图像模型
+    const [chatModels, imgModels] = await Promise.all([
+      discoverModels({ base, key: "sk-chat", providerId: "starss", cache, fetchImpl: globalThis.fetch, retryDelayMs: 10 }),
+      discoverModels({ base, key: "sk-img", providerId: "starss", cache, fetchImpl: globalThis.fetch, retryDelayMs: 10 }),
+    ]);
+    assert.equal(pricingCalls, 2);
+    assert.equal(imgKeyCalls, 2);
+    assert.equal(chatModels["gpt-6.3-astra"].capabilities.output.text, true);
+    assert.equal(imgModels["custom-canvas-v1"].capabilities.output.image, true);
+    assert.equal(imgModels["custom-canvas-v1"].capabilities.output.text, false);
+    assert.equal(imgModels["gemini/nano-banana-3"].capabilities.output.image, true);
+
+    // 3. 令牌在控制台切到 auto 后，短 TTL 过期即可立即拿到新分组的生图模型（无需等 60s）
+    groupSwitched = true;
+    await new Promise((r) => setTimeout(r, 40));
+    const afterSwitch = await discoverModels({
+      base,
+      key: "sk-switch",
+      providerId: "starss",
+      cache,
+      fetchImpl: globalThis.fetch,
+      modelsTtlMs: 30,
+      retryDelayMs: 10,
+    });
+    assert.deepEqual(Object.keys(afterSwitch).sort(), ["gemini/nano-banana-3", "gpt-6.3-astra"]);
+    assert.equal(afterSwitch["gemini/nano-banana-3"].capabilities.output.image, true);
+
+    // 4. 新图像模型名称启发式（无 /api/pricing 场景）
+    assert.equal(classifyModel("qwen-image-2.0", null), "image");
+    assert.equal(classifyModel("jimeng-4.0", null), "image");
+    assert.equal(classifyModel("hunyuan-image-alpha", null), "image");
+  } finally {
+    server.close();
+  }
+});
